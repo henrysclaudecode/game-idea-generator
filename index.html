@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Word Slots</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #000;
+    --machine: #111112;
+    --reel: #08080a;
+    --card: #19191b;
+    --raised: #232325;
+    --line: rgba(237, 237, 237, 0.08);
+    --line-strong: rgba(237, 237, 237, 0.14);
+    --text: #ededed;
+    --text-2: #a1a1a6;
+    --text-3: #85858b;
+    --red: #e5484d;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --row: 64px;
+    --font: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 15px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button, input, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+
+  /* Page */
+  .page {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    padding: 72px 16px 48px;
+  }
+
+  .stage {
+    display: flex;
+    align-items: center;
+    width: max-content;
+    animation: enter 400ms var(--ease) both;
+  }
+  @keyframes enter {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  /* Machine */
+  .machine {
+    position: relative;
+    z-index: 1;
+    background: var(--machine);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 20px 32px 32px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+  .reels {
+    position: relative;
+    display: flex;
+    gap: 12px;
+  }
+  .reel-col {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .reel-title {
+    width: 0;
+    min-width: 100%;
+    font-size: 13px;
+    line-height: 16px;
+    color: var(--text-3);
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .reel {
+    position: relative;
+    min-width: 168px;
+    padding: 0 28px;
+    background: var(--reel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    font-size: 28px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
+  .reel-sizer {
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    white-space: pre;
+  }
+  .reel-window {
+    position: relative;
+    height: calc(var(--row) * 3);
+    margin: 0 -28px;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.38) 22%, #000 40%, #000 60%, rgba(0,0,0,0.38) 78%, rgba(0,0,0,0.08) 100%);
+            mask-image: linear-gradient(to bottom, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.38) 22%, #000 40%, #000 60%, rgba(0,0,0,0.38) 78%, rgba(0,0,0,0.08) 100%);
+  }
+  .slot {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: var(--row);
+    height: var(--row);
+    line-height: var(--row);
+    padding: 0 28px;
+    text-align: center;
+    white-space: pre;
+    color: var(--text);
+    will-change: transform;
+    transition: color 180ms var(--ease);
+  }
+  .slot.hit { color: var(--red); }
+  .slot.empty { color: var(--text-3); }
+
+  /* Payline marks, the signature detail */
+  .payline {
+    position: absolute;
+    top: 0;
+    height: 0;
+    width: 0;
+    border-top: 6px solid transparent;
+    border-bottom: 6px solid transparent;
+    pointer-events: none;
+  }
+  .payline.left { left: -18px; border-left: 8px solid var(--red); }
+  .payline.right { right: -18px; border-right: 8px solid var(--red); }
+
+  /* Lever */
+  .lever {
+    position: relative;
+    width: 64px;
+    height: 256px;
+    margin-left: -1px;
+    flex: none;
+    touch-action: none;
+  }
+  .lever-plate {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 32px;
+    height: 48px;
+    margin-top: -24px;
+    background: #1a1a1c;
+    border: 1px solid var(--line);
+    border-left: 0;
+    border-radius: 0 10px 10px 0;
+  }
+  .lever-shaft {
+    position: absolute;
+    left: 28px;
+    bottom: 50%;
+    width: 8px;
+    height: 100px;
+    border-radius: 4px;
+    background: linear-gradient(90deg, #3c3c40 0%, #b9b9be 38%, #e4e4e8 50%, #8b8b90 72%, #36363a 100%);
+    transform-origin: 50% 100%;
+  }
+  .lever-hub {
+    position: absolute;
+    left: 16px;
+    top: 50%;
+    width: 32px;
+    height: 32px;
+    margin-top: -16px;
+    border-radius: 50%;
+    background: #232325;
+    border: 1px solid var(--line-strong);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+  .lever-hub::after {
+    content: "";
+    position: absolute;
+    inset: 9px;
+    border-radius: 50%;
+    background: #111112;
+    border: 1px solid var(--line);
+  }
+  .lever-knob {
+    position: absolute;
+    left: 10px;
+    top: calc(50% - 100px - 22px);
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 34% 28%, #ff9a9a 0%, #ee5a5f 18%, #d1343a 46%, #9e1419 78%, #6a0b0f 100%);
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.55), inset 0 -3px 6px rgba(0, 0, 0, 0.25);
+    cursor: grab;
+    touch-action: none;
+  }
+  .lever-knob::before {
+    content: "";
+    position: absolute;
+    inset: -12px;
+    border-radius: 50%;
+  }
+  .lever.dragging .lever-knob { cursor: grabbing; }
+  .lever.locked .lever-knob { cursor: default; }
+  .lever.invalid .lever-knob { cursor: not-allowed; }
+
+  .note {
+    margin: 0;
+    min-height: 20px;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--text-2);
+    text-align: center;
+  }
+
+  /* Settings button */
+  .icon-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text-2);
+    transition: color 150ms var(--ease), background-color 150ms var(--ease), border-color 150ms var(--ease), transform 150ms var(--ease);
+  }
+  .icon-btn:hover { color: var(--text); background: var(--card); border-color: var(--line); }
+  .icon-btn:active { transform: scale(0.97); }
+  .icon-btn:disabled { opacity: 0.4; cursor: default; background: transparent; border-color: transparent; }
+  .icon-btn svg { width: 18px; height: 18px; }
+  .settings-btn {
+    position: fixed;
+    top: max(16px, env(safe-area-inset-top));
+    right: max(16px, env(safe-area-inset-right));
+    z-index: 5;
+  }
+
+  /* Drawer */
+  .scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    background: rgba(0, 0, 0, 0.6);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 300ms var(--ease);
+  }
+  .drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 11;
+    width: min(384px, 100vw);
+    display: flex;
+    flex-direction: column;
+    background: var(--machine);
+    border-left: 1px solid var(--line);
+    transform: translateX(100%);
+    visibility: hidden;
+    transition: transform 320ms var(--ease), visibility 0s linear 320ms;
+  }
+  body.drawer-open .scrim { opacity: 1; pointer-events: auto; }
+  body.drawer-open .drawer {
+    transform: none;
+    visibility: visible;
+    transition: transform 320ms var(--ease), visibility 0s;
+  }
+  .drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 64px;
+    padding: 0 12px 0 24px;
+    border-bottom: 1px solid var(--line);
+    flex: none;
+  }
+  .drawer-head h2 { margin: 0; font-size: 16px; font-weight: 500; }
+  .drawer-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    padding-bottom: max(24px, env(safe-area-inset-bottom));
+  }
+  .group { display: flex; flex-direction: column; gap: 12px; }
+  .group-label { font-size: 13px; color: var(--text-3); margin: 0; }
+
+  .wheel-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .wheel-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 24px;
+  }
+  .wheel-index { font-family: var(--mono); font-size: 12px; color: var(--text-3); }
+  .text-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 28px;
+    padding: 0 8px;
+    margin-right: -8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-2);
+    font-size: 13px;
+    transition: color 150ms var(--ease), background-color 150ms var(--ease);
+  }
+  .text-btn:hover { color: var(--text); background: var(--raised); }
+  .text-btn.danger:hover { color: var(--red); }
+  .text-btn svg { width: 16px; height: 16px; }
+
+  .field { display: flex; flex-direction: column; gap: 8px; }
+  .field-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .field label { font-size: 13px; color: var(--text-2); }
+  .field-meta { font-family: var(--mono); font-size: 12px; color: var(--text-3); }
+  .field-meta.bad { color: var(--red); }
+  .input {
+    width: 100%;
+    background: var(--raised);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 0 12px;
+    height: 40px;
+    font-size: 15px;
+    transition: border-color 150ms var(--ease);
+  }
+  textarea.input {
+    height: auto;
+    min-height: 184px;
+    padding: 8px 12px;
+    line-height: 24px;
+    resize: vertical;
+  }
+  .input:focus { outline: none; border-color: rgba(237, 237, 237, 0.4); }
+  .input::placeholder { color: var(--text-3); }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 16px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--card);
+    color: var(--text);
+    font-size: 14px;
+    transition: background-color 150ms var(--ease), transform 150ms var(--ease);
+  }
+  .btn:hover { background: var(--raised); }
+  .btn:active { transform: scale(0.98); }
+  .btn svg { width: 16px; height: 16px; color: var(--text-2); }
+
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 40px;
+  }
+  .row span { font-size: 15px; }
+
+  .switch {
+    position: relative;
+    width: 40px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--raised);
+    transition: background-color 150ms var(--ease);
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--text-2);
+    transition: transform 180ms var(--ease), background-color 150ms var(--ease);
+  }
+  .switch[aria-checked="true"] { background: var(--red); border-color: transparent; }
+  .switch[aria-checked="true"]::after { transform: translateX(16px); background: #fff; }
+
+  .divider { height: 1px; background: var(--line); border: 0; margin: 0; }
+  .reset { align-self: flex-start; margin-left: -8px; margin-right: 0; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .stage { animation: none; }
+  }
+</style>
+</head>
+<body>
+
+<button class="icon-btn settings-btn" id="settingsBtn" type="button" aria-label="Settings" aria-controls="drawer" aria-expanded="false">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+</button>
+
+<main class="page" id="page">
+  <div class="stage" id="stage">
+    <div class="machine">
+      <div class="reels" id="reels"></div>
+    </div>
+    <div class="lever" id="lever">
+      <div class="lever-plate"></div>
+      <div class="lever-shaft" id="shaft"></div>
+      <div class="lever-hub"></div>
+      <div class="lever-knob" id="knob" role="button" tabindex="0" aria-label="Pull the lever"></div>
+    </div>
+  </div>
+  <p class="note" id="note"></p>
+  <p class="sr-only" id="live" aria-live="polite"></p>
+</main>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Settings" aria-hidden="true">
+  <div class="drawer-head">
+    <h2>Settings</h2>
+    <button class="icon-btn" id="closeBtn" type="button" aria-label="Close settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+    </button>
+  </div>
+  <div class="drawer-body">
+    <section class="group">
+      <h3 class="group-label">Wheels</h3>
+      <div class="group" id="wheelList"></div>
+      <button class="btn" id="addBtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+        Add wheel
+      </button>
+    </section>
+    <hr class="divider">
+    <section class="group">
+      <div class="row">
+        <span id="soundLabel">Sound</span>
+        <button class="switch" id="soundSwitch" type="button" role="switch" aria-checked="true" aria-labelledby="soundLabel"></button>
+      </div>
+      <button class="text-btn reset" id="resetBtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+        Reset to defaults
+      </button>
+    </section>
+  </div>
+</aside>
+
+<script>
+(() => {
+  "use strict";
+
+  // ---------- Config ----------
+  const KEY = "word-slots-v1";
+  const MAX_WHEELS = 3;
+  const MAX_CHARS = 20;
+  const MIN_WORDS = 2;
+  const ROW = 64;            // reel row height, CSS px (before zoom)
+  const LEVER_LEN = 100;     // shaft length, CSS px (before zoom)
+  const FIRST_STOP = 2.0;    // seconds until the first wheel lands
+  const STOP_GAP = 1.0;      // seconds between wheels landing
+  const DEFAULTS = {
+    wheels: [{ title: "Names", words: ["Liam", "Olivia", "Noah", "Emma", "Oliver", "Charlotte", "Theodore", "Amelia"] }],
+    muted: false,
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const mod = (a, n) => ((a % n) + n) % n;
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+
+  // ---------- State ----------
+  function load() {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY));
+      if (s && Array.isArray(s.wheels) && s.wheels.length >= 1) {
+        return {
+          wheels: s.wheels.slice(0, MAX_WHEELS).map((w) => ({
+            title: String(w.title ?? "").slice(0, MAX_CHARS),
+            words: (Array.isArray(w.words) ? w.words : [])
+              .map((x) => String(x).trim().slice(0, MAX_CHARS))
+              .filter(Boolean),
+          })),
+          muted: !!s.muted,
+        };
+      }
+    } catch (_) {}
+    return clone(DEFAULTS);
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) {}
+  }
+  let state = load();
+
+  const wheelName = (w, i) => (w.title.trim() ? `“${w.title.trim()}”` : `Wheel ${i + 1}`);
+  const isValid = () => state.wheels.every((w) => w.words.length >= MIN_WORDS);
+
+  // ---------- Sound ----------
+  let actx = null, noiseBuf = null;
+  function audio() {
+    if (!actx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      actx = new AC();
+      noiseBuf = actx.createBuffer(1, actx.sampleRate * 0.5, actx.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (actx.state === "suspended") actx.resume();
+    return actx;
+  }
+  function env(g, t, peak, decay) {
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+  }
+  function noise(c, t, { type = "bandpass", freq = 2000, q = 1, peak = 0.1, decay = 0.05 }) {
+    const src = c.createBufferSource(); src.buffer = noiseBuf;
+    const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    const g = c.createGain(); env(g, t, peak, decay);
+    src.connect(f).connect(g).connect(c.destination);
+    src.start(t); src.stop(t + decay + 0.02);
+  }
+  function tone(c, t, { type = "sine", from, to = from, peak = 0.2, decay = 0.2 }) {
+    const o = c.createOscillator(); o.type = type;
+    o.frequency.setValueAtTime(from, t);
+    if (to !== from) o.frequency.exponentialRampToValueAtTime(to, t + decay);
+    const g = c.createGain(); env(g, t, peak, decay);
+    o.connect(g).connect(c.destination);
+    o.start(t); o.stop(t + decay + 0.02);
+  }
+  const sfx = {
+    tick() {
+      const c = !state.muted && audio(); if (!c) return;
+      noise(c, c.currentTime, { freq: 3400, q: 6, peak: 0.16, decay: 0.03 });
+    },
+    stop() {
+      const c = !state.muted && audio(); if (!c) return;
+      const t = c.currentTime;
+      tone(c, t, { from: 170, to: 52, peak: 0.45, decay: 0.2 });
+      noise(c, t, { type: "lowpass", freq: 900, q: 0.7, peak: 0.22, decay: 0.08 });
+    },
+    pull() {
+      const c = !state.muted && audio(); if (!c) return;
+      const t = c.currentTime;
+      noise(c, t, { type: "lowpass", freq: 700, q: 0.8, peak: 0.35, decay: 0.14 });
+      tone(c, t, { type: "triangle", from: 95, to: 60, peak: 0.18, decay: 0.12 });
+      noise(c, t + 0.05, { freq: 1800, q: 3, peak: 0.08, decay: 0.05 });
+    },
+    done() {
+      const c = !state.muted && audio(); if (!c) return;
+      const t = c.currentTime;
+      tone(c, t, { from: 880, peak: 0.12, decay: 0.9 });
+      tone(c, t + 0.09, { from: 1318.5, peak: 0.1, decay: 1.1 });
+    },
+  };
+
+  // ---------- Reels ----------
+  const reelsEl = $("reels");
+  let reels = [];      // { el, slots[], words, pos, hit }
+  let spinning = false;
+  let settled = false;
+
+  function buildReels() {
+    const prev = reels;
+    reelsEl.innerHTML = "";
+    reels = state.wheels.map((w, i) => {
+      const col = document.createElement("div");
+      col.className = "reel-col";
+
+      const title = document.createElement("div");
+      title.className = "reel-title";
+      title.textContent = w.title || " ";
+
+      const reel = document.createElement("div");
+      reel.className = "reel";
+
+      const sizer = document.createElement("div");
+      sizer.className = "reel-sizer";
+      sizer.setAttribute("aria-hidden", "true");
+      (w.words.length ? w.words : ["—"]).forEach((word) => {
+        const d = document.createElement("div");
+        d.textContent = word;
+        sizer.appendChild(d);
+      });
+
+      const win = document.createElement("div");
+      win.className = "reel-window";
+      win.setAttribute("aria-hidden", "true");
+      const slots = [];
+      for (let k = 0; k < 6; k++) {
+        const s = document.createElement("div");
+        s.className = "slot";
+        win.appendChild(s);
+        slots.push(s);
+      }
+
+      reel.append(sizer, win);
+      col.append(title, reel);
+      reelsEl.appendChild(col);
+
+      const n = w.words.length;
+      const old = prev[i];
+      const pos = old && n ? mod(Math.round(old.pos), n) : 0;
+      const r = { slots, words: w.words, pos, cache: new Array(6).fill(null) };
+      renderReel(r);
+      return r;
+    });
+
+    const left = document.createElement("div");
+    const right = document.createElement("div");
+    left.className = "payline left";
+    right.className = "payline right";
+    reelsEl.append(left, right);
+    positionPaylines();
+    settled = false;
+    updateLock();
+  }
+
+  function positionPaylines() {
+    const reel = reelsEl.querySelector(".reel");
+    if (!reel) return;
+    const y = reel.offsetTop + reel.clientTop + ROW * 1.5 - 6;
+    reelsEl.querySelectorAll(".payline").forEach((p) => (p.style.top = y + "px"));
+  }
+
+  function renderReel(r) {
+    const n = r.words.length;
+    if (!n) {
+      r.slots.forEach((s, k) => {
+        s.textContent = k === 0 ? "—" : "";
+        s.className = "slot empty";
+        s.style.transform = "translateY(0)";
+      });
+      r.cache.fill(null);
+      return;
+    }
+    const base = Math.floor(r.pos);
+    for (let i = base - 2; i <= base + 3; i++) {
+      const k = mod(i, 6);
+      const s = r.slots[k];
+      if (r.cache[k] !== i) {
+        s.textContent = r.words[mod(i, n)];
+        r.cache[k] = i;
+      }
+      s.style.transform = `translateY(${((r.pos - i) * ROW).toFixed(2)}px)`;
+      const hit = settled && i === r.pos;
+      if (s.classList.contains("hit") !== hit) s.classList.toggle("hit", hit);
+      if (s.classList.contains("empty")) s.classList.remove("empty");
+    }
+  }
+
+  // Velocity profile: quick ramp up, cruise, long ease-out into the stop
+  const RAMP = 0.22, BRAKE = 0.95;
+  function travel(t, T, V) {
+    if (t <= 0) return 0;
+    if (t < RAMP) return (V * t * t) / (2 * RAMP);
+    const cruiseEnd = T - BRAKE;
+    if (t < cruiseEnd) return V * RAMP / 2 + V * (t - RAMP);
+    const u = Math.min(1, (t - cruiseEnd) / BRAKE);
+    return V * RAMP / 2 + V * (cruiseEnd - RAMP) + (V * BRAKE * (1 - Math.pow(1 - u, 3))) / 3;
+  }
+
+  function spin() {
+    if (spinning || !isValid()) return;
+    spinning = true;
+    settled = false;
+    updateLock();
+    $("live").textContent = "";
+
+    const plans = reels.map((r, i) => {
+      const n = r.words.length;
+      const T = FIRST_STOP + i * STOP_GAP;
+      const denom = RAMP / 2 + (T - RAMP - BRAKE) + BRAKE / 3;
+      const target = Math.floor(Math.random() * n);
+      const start = Math.round(r.pos);
+      let D = Math.ceil(16 * denom);
+      while (mod(start + D, n) !== target) D++;
+      return { r, T, start, D, V: D / denom, lastRow: start, done: false };
+    });
+
+    let lastTick = 0;
+    const t0 = performance.now();
+    const frame = (now) => {
+      const t = (now - t0) / 1000;
+      let running = 0;
+      for (const p of plans) {
+        if (p.done) continue;
+        if (t >= p.T) {
+          p.r.pos = p.start + p.D;
+          p.done = true;
+          renderReel(p.r);
+          sfx.stop();
+          continue;
+        }
+        running++;
+        p.r.pos = p.start + travel(t, p.T, p.V);
+        const row = Math.floor(p.r.pos);
+        if (row !== p.lastRow) {
+          p.lastRow = row;
+          if (now - lastTick > 34) { sfx.tick(); lastTick = now; }
+        }
+        renderReel(p.r);
+      }
+      if (running) requestAnimationFrame(frame);
+      else finish();
+    };
+    requestAnimationFrame(frame);
+  }
+
+  function finish() {
+    for (const r of reels) {
+      r.pos = mod(r.pos, r.words.length);
+      r.cache.fill(null);
+    }
+    spinning = false;
+    settled = true;
+    reels.forEach(renderReel);
+    updateLock();
+    sfx.done();
+    $("live").textContent = reels.map((r) => r.words[r.pos]).join(", ");
+  }
+
+  // ---------- Lever ----------
+  const lever = $("lever"), knob = $("knob"), shaft = $("shaft");
+  let leverP = 0, drag = null, leverAnim = 0, zoom = 1;
+
+  function setLever(p) {
+    leverP = p;
+    shaft.style.transform = `scaleY(${(1 - 2 * p).toFixed(4)})`;
+    const lift = 1 + 0.16 * Math.sin(Math.PI * p);
+    knob.style.transform = `translateY(${(2 * LEVER_LEN * p).toFixed(2)}px) scale(${lift.toFixed(4)})`;
+  }
+
+  function animateLever(to, ms, ease) {
+    cancelAnimationFrame(leverAnim);
+    const from = leverP, t0 = performance.now();
+    return new Promise((resolve) => {
+      const step = (now) => {
+        const u = Math.min(1, (now - t0) / ms);
+        setLever(from + (to - from) * ease(u));
+        if (u < 1) leverAnim = requestAnimationFrame(step);
+        else resolve();
+      };
+      leverAnim = requestAnimationFrame(step);
+    });
+  }
+  const easeIn = (u) => u * u;
+  const easeOut = (u) => 1 - Math.pow(1 - u, 3);
+
+  const canPull = () => !spinning && isValid() && !document.body.classList.contains("drawer-open");
+
+  function fire() {
+    drag = null;
+    lever.classList.remove("dragging");
+    sfx.pull();
+    spin();
+    animateLever(0, 520, easeOut);
+  }
+
+  knob.addEventListener("pointerdown", (e) => {
+    audio();
+    if (!canPull() || leverP > 0.001) return;
+    e.preventDefault();
+    cancelAnimationFrame(leverAnim);
+    knob.setPointerCapture(e.pointerId);
+    drag = { id: e.pointerId, y: e.clientY };
+    lever.classList.add("dragging");
+  });
+  knob.addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const p = clamp((e.clientY - drag.y) / (2 * LEVER_LEN * zoom), 0, 1);
+    setLever(p);
+    if (p >= 0.97) fire();
+  });
+  const release = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag = null;
+    lever.classList.remove("dragging");
+    if (leverP >= 0.6) animateLever(1, 90, easeIn).then(fire);
+    else animateLever(0, 260, easeOut);
+  };
+  knob.addEventListener("pointerup", release);
+  knob.addEventListener("pointercancel", release);
+
+  function pullByKey() {
+    audio();
+    if (!canPull() || drag || leverP > 0.001) return;
+    animateLever(1, 200, easeIn).then(fire);
+  }
+  knob.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); pullByKey(); }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && document.body.classList.contains("drawer-open")) { closeDrawer(); return; }
+    if (e.code !== "Space" && e.key !== " ") return;
+    const tag = (e.target.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "textarea" || drawer.contains(e.target)) return;
+    e.preventDefault();
+    if (!e.repeat) pullByKey();
+  });
+
+  function updateLock() {
+    lever.classList.toggle("locked", spinning);
+    lever.classList.toggle("invalid", !isValid());
+    $("settingsBtn").disabled = spinning;
+    const bad = state.wheels.findIndex((w) => w.words.length < MIN_WORDS);
+    $("note").textContent = bad === -1 ? "" : `Add at least ${MIN_WORDS} words to ${wheelName(state.wheels[bad], bad)} in settings`;
+  }
+
+  // ---------- Fit to screen ----------
+  const stage = $("stage"), page = $("page");
+  function fit() {
+    stage.style.zoom = 1;
+    const cs = getComputedStyle(page);
+    const availW = page.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const availH = window.innerHeight - 160;
+    const k = Math.min(1, availW / stage.offsetWidth, availH / stage.offsetHeight);
+    zoom = Math.max(0.3, k);
+    stage.style.zoom = zoom;
+  }
+  window.addEventListener("resize", fit);
+
+  // ---------- Settings drawer ----------
+  const drawer = $("drawer"), wheelList = $("wheelList");
+  let lastFocus = null;
+
+  function openDrawer() {
+    if (spinning) return;
+    renderSettings();
+    lastFocus = document.activeElement;
+    document.body.classList.add("drawer-open");
+    drawer.setAttribute("aria-hidden", "false");
+    $("settingsBtn").setAttribute("aria-expanded", "true");
+    setTimeout(() => $("closeBtn").focus(), 60);
+  }
+  function closeDrawer() {
+    document.body.classList.remove("drawer-open");
+    drawer.setAttribute("aria-hidden", "true");
+    $("settingsBtn").setAttribute("aria-expanded", "false");
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  $("settingsBtn").addEventListener("click", openDrawer);
+  $("closeBtn").addEventListener("click", closeDrawer);
+  $("scrim").addEventListener("click", closeDrawer);
+
+  function countText(n) {
+    return n < MIN_WORDS ? `Add at least ${MIN_WORDS} words` : `${n} words`;
+  }
+
+  // Cut any line past MAX_CHARS, keeping the caret where the person was typing
+  function clampLines(ta) {
+    const lines = ta.value.split("\n");
+    if (!lines.some((l) => l.length > MAX_CHARS)) return;
+    const caret = ta.selectionStart;
+    const before = ta.value.slice(0, caret).split("\n");
+    const line = before.length - 1;
+    const col = before[line].length;
+    const fixed = lines.map((l) => l.slice(0, MAX_CHARS));
+    let pos = 0;
+    for (let i = 0; i < line; i++) pos += fixed[i].length + 1;
+    pos += Math.min(col, MAX_CHARS);
+    ta.value = fixed.join("\n");
+    ta.setSelectionRange(pos, pos);
+  }
+
+  const removeIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
+
+  function renderSettings() {
+    wheelList.innerHTML = "";
+    state.wheels.forEach((w, i) => {
+      const card = document.createElement("div");
+      card.className = "wheel-card";
+      card.innerHTML = `
+        <div class="wheel-card-head">
+          <span class="wheel-index">Wheel ${i + 1}</span>
+          ${state.wheels.length > 1 ? `<button class="text-btn danger" type="button" data-remove>${removeIcon}Remove</button>` : ""}
+        </div>
+        <div class="field">
+          <label for="title-${i}">Title</label>
+          <input class="input" id="title-${i}" type="text" maxlength="${MAX_CHARS}" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="field">
+          <div class="field-row">
+            <label for="words-${i}">Words, one per line</label>
+            <span class="field-meta" data-count></span>
+          </div>
+          <textarea class="input" id="words-${i}" rows="7" spellcheck="false" placeholder="One word per line"></textarea>
+        </div>`;
+      const title = card.querySelector("input");
+      const ta = card.querySelector("textarea");
+      const count = card.querySelector("[data-count]");
+      title.value = w.title;
+      ta.value = w.words.join("\n");
+      const setCount = () => {
+        count.textContent = countText(w.words.length);
+        count.classList.toggle("bad", w.words.length < MIN_WORDS);
+      };
+      setCount();
+
+      title.addEventListener("input", () => {
+        w.title = title.value.slice(0, MAX_CHARS);
+        save();
+        buildReels();
+        fit();
+      });
+      ta.addEventListener("input", () => {
+        clampLines(ta);
+        w.words = ta.value.split("\n").map((s) => s.trim()).filter(Boolean);
+        setCount();
+        save();
+        buildReels();
+        fit();
+      });
+      const rm = card.querySelector("[data-remove]");
+      if (rm) rm.addEventListener("click", () => {
+        state.wheels.splice(i, 1);
+        reels.splice(i, 1);
+        save();
+        buildReels();
+        fit();
+        renderSettings();
+      });
+      wheelList.appendChild(card);
+    });
+    $("addBtn").hidden = state.wheels.length >= MAX_WHEELS;
+    $("soundSwitch").setAttribute("aria-checked", String(!state.muted));
+  }
+
+  $("addBtn").addEventListener("click", () => {
+    if (state.wheels.length >= MAX_WHEELS) return;
+    state.wheels.push({ title: `Wheel ${state.wheels.length + 1}`, words: [] });
+    save();
+    buildReels();
+    fit();
+    renderSettings();
+    const last = state.wheels.length - 1;
+    const ta = $(`words-${last}`);
+    if (ta) { ta.scrollIntoView({ block: "center", behavior: "smooth" }); ta.focus({ preventScroll: true }); }
+  });
+
+  $("soundSwitch").addEventListener("click", () => {
+    state.muted = !state.muted;
+    save();
+    $("soundSwitch").setAttribute("aria-checked", String(!state.muted));
+  });
+
+  $("resetBtn").addEventListener("click", () => {
+    if (!confirm("Reset all wheels to the default names?")) return;
+    const muted = state.muted;
+    state = clone(DEFAULTS);
+    state.muted = muted;
+    reels = [];
+    save();
+    buildReels();
+    fit();
+    renderSettings();
+  });
+
+  // ---------- Start ----------
+  setLever(0);
+  buildReels();
+  fit();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fit(); positionPaylines(); });
+})();
+</script>
+</body>
+</html>
