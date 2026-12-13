@@ -12,7 +12,8 @@
   :root {
     --bg: #000;
     --machine: #111112;
-    --reel: #08080a;
+    --reel: #2a2a2d;
+    --serif: "Times New Roman", Times, "Liberation Serif", serif;
     --card: #19191b;
     --raised: #232325;
     --line: rgba(237, 237, 237, 0.08);
@@ -72,6 +73,7 @@
   /* Machine */
   .machine {
     position: relative;
+    font-family: var(--serif);
     z-index: 1;
     background: var(--machine);
     border: 1px solid var(--line);
@@ -92,9 +94,9 @@
   .reel-title {
     width: 0;
     min-width: 100%;
-    font-size: 13px;
+    font-size: 15px;
     line-height: 16px;
-    color: var(--text-3);
+    color: var(--text-2);
     text-align: center;
     white-space: nowrap;
     overflow: hidden;
@@ -107,9 +109,8 @@
     background: var(--reel);
     border: 1px solid var(--line);
     border-radius: 12px;
-    font-size: 28px;
-    font-weight: 500;
-    letter-spacing: -0.01em;
+    font-size: 30px;
+    font-weight: 400;
   }
   .reel-sizer {
     height: 0;
